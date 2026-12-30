@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 export async function POST(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Please log in or register to generate images." }, { status: 401 });
-  let body: { prompt?: unknown; requestKey?: unknown; conversationId?: unknown; askFirst?: unknown; imageData?: unknown; imageName?: unknown; model?: unknown };
+  let body: { prompt?: unknown; requestKey?: unknown; conversationId?: unknown; imageData?: unknown; imageName?: unknown; model?: unknown };
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Send a valid JSON request." }, { status: 400 }); }
   const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
   if (!prompt) return NextResponse.json({ error: "Write a prompt first." }, { status: 400 });
@@ -26,7 +26,6 @@ export async function POST(request: NextRequest) {
     runId: crypto.randomUUID(), requestKey,
     conversationId: typeof body.conversationId === "string" ? body.conversationId : "",
     phase: "queued",
-    askFirst: false,
     model,
     status: "running", prompt, outputText: "Your request is queued.",
     ownerId: user.id,

@@ -124,7 +124,6 @@ export async function startFal(record: RunRecord): Promise<void> {
     const selectedModel = record.snapshot.model;
     const instruction = selectedModel ? `${record.snapshot.prompt}\n\nUse model: ${selectedModel}` : record.snapshot.prompt;
     const overrides: Record<string, unknown> = {};
-    if (record.snapshot.askFirst) overrides.reviewBeforeGenerating = true;
     if (selectedModel) {
       overrides.preferredModels = { "text-to-image": selectedModel };
       overrides.groups = { "text-to-image": { model: selectedModel } };

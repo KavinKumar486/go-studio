@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PromptBox } from "@/components/PromptBox";
-import { PlanCard } from "@/components/PlanCard";
 import { ProgressCard } from "@/components/ProgressCard";
 import { QuestionCard } from "@/components/QuestionCard";
 import { ResultCard } from "@/components/ResultCard";
@@ -13,7 +12,7 @@ import type { RunSnapshot } from "@/lib/types";
 
 interface AttachedImage { name: string; dataUrl: string }
 interface PendingDraft { draft: string; attachment?: AttachedImage; model: string; mode: "image" | "video" }
-interface Turn { requestKey: string; runId?: string; prompt: string; snapshot: RunSnapshot; approvedChanges?: string[]; attachment?: AttachedImage }
+interface Turn { requestKey: string; runId?: string; prompt: string; snapshot: RunSnapshot; attachment?: AttachedImage }
 interface Chat { id: string; title: string; conversationId: string; turns: Turn[]; updatedAt: number; incognito?: boolean }
 const STORAGE_PREFIX = "gostudio.creative-agent.chats.v1.";
 const makeChat = (incognito = false): Chat => ({ id: crypto.randomUUID(), title: "New chat", conversationId: "", turns: [], updatedAt: Date.now(), ...(incognito ? { incognito: true } : {}) });
@@ -175,7 +174,7 @@ export default function CreativeApp({ runnerMode, initialUser }: { runnerMode: "
     setter((current) => current.map((chat) => chat.id === chatId ? { ...chat, title: chat.turns.length === 0 ? turn.prompt.slice(0, 32) : chat.title, updatedAt: Date.now(), turns: [...chat.turns, turn] } : chat));
   };
 
-  const sendPrompt = async (text: string, options: { requestKey?: string; ask?: boolean; chatId?: string; retryExisting?: boolean; attachment?: AttachedImage; model?: string } = {}) => {
+  const sendPrompt = async (text: string, options: { requestKey?: string; chatId?: string; retryExisting?: boolean; attachment?: AttachedImage; model?: string } = {}) => {
     const targetId = options.chatId ?? activeChat?.id;
     const chat = chats.find((item) => item.id === targetId) ?? incognitoChats.find((item) => item.id === targetId) ?? (draftChat?.id === targetId ? draftChat : undefined);
     if (!chat || busy || !text.trim()) return;
@@ -206,7 +205,7 @@ export default function CreativeApp({ runnerMode, initialUser }: { runnerMode: "
     }
     setDraft(""); setAttachment(undefined); setBusy(true); setNotice("");
     try {
-      const response = await fetch("/api/runs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt, requestKey, conversationId: chat.conversationId, askFirst: false, imageData: image?.dataUrl, imageName: image?.name, model: selectedModel }) });
+      const response = await fetch("/api/runs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt, requestKey, conversationId: chat.conversationId, imageData: image?.dataUrl, imageName: image?.name, model: selectedModel }) });
       const body = await response.json() as { error?: string; runId?: string; snapshot?: RunSnapshot };
       if (!response.ok || !body.runId || !body.snapshot) throw new Error(body.error ?? "Could not start the run.");
       updateTurn(chat.id, requestKey, (turn) => ({ ...turn, runId: body.runId, snapshot: body.snapshot! }));
@@ -359,7 +358,7 @@ export default function CreativeApp({ runnerMode, initialUser }: { runnerMode: "
     document.querySelector<HTMLTextAreaElement>(".composer textarea")?.focus();
     if (turn.snapshot.artifacts[0]) setDraft("Make a follow-up edit: ");
   };
-  const retry = (turn: Turn) => sendPrompt(turn.prompt, { requestKey: turn.runId ? crypto.randomUUID() : turn.requestKey, ask: false, retryExisting: !turn.runId, attachment: turn.attachment, model: turn.snapshot.model });
+  const retry = (turn: Turn) => sendPrompt(turn.prompt, { requestKey: turn.runId ? crypto.randomUUID() : turn.requestKey, retryExisting: !turn.runId, attachment: turn.attachment, model: turn.snapshot.model });
   const examples = ["Generate a square image of a red bicycle against a white wall.", "Add a soft sunset glow to a mountain landscape", "Create a short video of a paper boat floating"];
 
   return <main className="app-shell">
@@ -409,8 +408,7 @@ export default function CreativeApp({ runnerMode, initialUser }: { runnerMode: "
         {(incognito || activeChat?.incognito) && <div className="incognito-banner" role="status">Not saved in this browser. Prompts are still sent to fal.</div>}
         {!turns.length ? <div className="empty-state"><div className="empty-orbit"><span>✳</span><i>✦</i></div><div className="overline">YOUR CREATIVE SPACE</div><h1>What do you want<br />to make today?</h1><p>Describe an image or video. I’ll show a plan and approximate cost before I start.</p><div className="example-grid">{examples.map((example, index) => <button key={example} onClick={() => { setDraft(example); if (index === 2) setMode("video"); }}><span>{["▧", "✦", "▷"][index]}</span><span>{example}</span><b>↗</b></button>)}</div></div> : <div className="turn-list">{turns.map((turn) => <article className="turn" key={turn.requestKey}>
           <div className="user-line"><div className="user-avatar">K</div><div><div className="message-label">YOU <span>· YOUR REQUEST</span></div><p>{turn.prompt}</p>{turn.attachment && <div className="message-attachment"><img src={turn.attachment.dataUrl} alt={`Attached reference: ${turn.attachment.name}`} /><span>{turn.attachment.name}</span></div>}</div></div>
-          <div className="agent-line"><div className="agent-avatar">✳</div><div className="agent-content"><div className="message-label">CREATIVE AGENT <span>· {turn.snapshot.phase === "waiting_for_approval" ? "Plan ready" : turn.snapshot.phase === "finished" ? turn.snapshot.status : "Working"}</span></div>
-            {turn.snapshot.phase === "waiting_for_approval" && <PlanCard snapshot={turn.snapshot} busy={busy} onProceed={() => { if (activeChat) updateTurn(activeChat.id, turn.requestKey, (current) => ({ ...current, approvedChanges: current.snapshot.plan.map((step) => step.label) })); void postAction(turn, "approve"); }} onUpdate={(prompt) => postAction(turn, "edit", prompt)} onCancel={() => postAction(turn, "reject")} />}
+          <div className="agent-line"><div className="agent-avatar">✳</div><div className="agent-content"><div className="message-label">CREATIVE AGENT <span>· {turn.snapshot.phase === "finished" ? turn.snapshot.status : "Working"}</span></div>
             {(turn.snapshot.phase === "queued" || turn.snapshot.phase === "running" || turn.snapshot.phase === "cancelling") && <ProgressCard snapshot={turn.snapshot} onStop={() => postAction(turn, "stop")} />}
             {turn.snapshot.phase === "waiting_for_input" && <QuestionCard snapshot={turn.snapshot} busy={busy} onAnswer={(text) => postAction(turn, "answer", text)} onCancel={() => postAction(turn, "stop")} />}
             {turn.snapshot.phase === "finished" && <ResultCard snapshot={turn.snapshot} onRetry={() => retry(turn)} onFollowup={() => startFollowup(turn)} />}

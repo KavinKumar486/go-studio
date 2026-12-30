@@ -91,7 +91,6 @@ npm run dev         # Start local dev server
 - `components/ProgressCard.tsx` — Live run progress card with Stop action.
 - `components/QuestionCard.tsx` — In-thread clarification/approval input card.
 - `components/ResultCard.tsx` — Media display, Before/After toggle, download link, requested vs. actual model note, retry, and follow-up.
-- `components/PlanCard.tsx` — Plan card component (kept for legacy/server approval views).
 - `components/EditEdge.tsx` — Numbered change sigils linked to requested-change lines.
 - `lib/models.ts` — Single source of truth for allowed new-image and edit-image model IDs.
 - `lib/auth.ts` — Local user persistence (`data/users.json`), password hashing, and signed session cookies.

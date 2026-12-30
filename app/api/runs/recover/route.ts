@@ -5,7 +5,7 @@ import { resumeFal } from "@/lib/falRunner";
 import type { RunSnapshot } from "@/lib/types";
 
 export const runtime = "nodejs";
-const activePhases = new Set(["queued", "running", "waiting_for_approval", "waiting_for_input"]);
+const activePhases = new Set(["queued", "running", "waiting_for_input"]);
 
 export async function POST(request: NextRequest) {
   let body: { snapshot?: unknown; imageData?: unknown; imageName?: unknown };
@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
   if (imageData && (!/^data:image\/(?:png|jpeg|webp);base64,/i.test(imageData) || imageData.length > 900_000)) return NextResponse.json({ error: "The saved reference image is too large or unsupported." }, { status: 400 });
 
   const { record, reused } = createRun(snapshot, imageData ? { data: imageData, name: typeof body.imageName === "string" ? body.imageName.slice(0, 160) : "Reference image" } : undefined);
-  if (!reused && snapshot.phase !== "waiting_for_approval") {
+  if (!reused) {
     if (process.env.RUNNER === "fal") { record.responseId = snapshot.responseId; void resumeFal(record); }
     else void runMock(record);
   }
