@@ -1,5 +1,6 @@
 "use client";
 import { useRef } from "react";
+import { getModelLabel } from "@/lib/models";
 
 export function PromptBox({ value, onChange, onSubmit, disabled, mode, onMode, models, model, onModel, incognito, attachment, onAttach, onRemoveAttachment }: {
   value: string; onChange: (value: string) => void; onSubmit: () => void; disabled: boolean;
@@ -20,7 +21,7 @@ export function PromptBox({ value, onChange, onSubmit, disabled, mode, onMode, m
     <div className="composer-bottom">
       <input ref={imageInput} className="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Choose an image to attach" onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) onAttach(file); event.currentTarget.value = ""; }} />
       <button className="attach-button" type="button" onClick={() => imageInput.current?.click()} disabled={disabled}>↥ Image</button>
-      {mode === "image" && <select className="model-select" aria-label="Image model" value={model} onChange={(event) => onModel(event.target.value)} disabled={disabled}>{models.map((item) => <option key={item} value={item}>{item}</option>)}</select>}
+      {mode === "image" && <select className="model-select" aria-label="Image model" value={model} onChange={(event) => onModel(event.target.value)} disabled={disabled}>{models.map((item) => <option key={item} value={item}>{getModelLabel(item)}</option>)}</select>}
       <span className="privacy-note">{incognito ? "Not saved in this browser. Prompts are still sent to fal." : "Your prompt stays in this browser"}</span>
       <button className="send-button" aria-label="Send prompt" onClick={onSubmit} disabled={disabled || mode === "video" || !value.trim()}>{disabled ? "…" : "↑"}</button>
     </div>

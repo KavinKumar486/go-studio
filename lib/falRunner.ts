@@ -1,4 +1,5 @@
 import { publish, type RunRecord } from "./runStore";
+import { resolveModelEndpoint } from "./models";
 import type { PlanStep, RunSnapshot } from "./types";
 
 type FalView = {
@@ -121,7 +122,7 @@ async function observeFal(record: RunRecord, iterable: AsyncIterable<FalView>): 
 export async function startFal(record: RunRecord): Promise<void> {
   try {
     const sdkAgent = await getAgent();
-    const selectedModel = record.snapshot.model;
+    const selectedModel = record.snapshot.model ? resolveModelEndpoint(record.snapshot.model) : undefined;
     const instruction = selectedModel ? `${record.snapshot.prompt}\n\nUse model: ${selectedModel}` : record.snapshot.prompt;
     const overrides: Record<string, unknown> = {};
     if (selectedModel) {
