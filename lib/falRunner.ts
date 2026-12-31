@@ -140,12 +140,12 @@ export async function startFal(record: RunRecord): Promise<void> {
     const sdkAgent = await getAgent();
     const selectedModel = record.snapshot.model ? resolveModelEndpoint(record.snapshot.model) : undefined;
     const instruction = selectedModel ? `${record.snapshot.prompt}\n\nUse model: ${selectedModel}` : record.snapshot.prompt;
+    const imageUrl = record.imageData ? await uploadImageDataUrl(record.imageData) : undefined;
     const overrides: Record<string, unknown> = {};
-    if (selectedModel) {
+    if (selectedModel && !imageUrl) {
       overrides.preferredModels = { "text-to-image": selectedModel };
       overrides.groups = { "text-to-image": { model: selectedModel } };
     }
-    const imageUrl = record.imageData ? await uploadImageDataUrl(record.imageData) : undefined;
     const request = {
       input: imageUrl ? [{ role: "user" as const, content: [{ type: "input_text" as const, text: instruction }, { type: "input_image" as const, image_url: imageUrl }] }] : instruction,
       ...(record.snapshot.conversationId ? { conversation: record.snapshot.conversationId } : {}),
