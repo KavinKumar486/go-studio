@@ -11,16 +11,32 @@ type FalAgent = {
   stream(request: unknown, options?: unknown): AsyncIterable<FalView>;
   responses?: { cancel(id: string, options?: unknown): Promise<unknown>; answer(id: string, body: unknown, options?: unknown): Promise<unknown>; stream(id: string, options?: unknown): AsyncIterable<FalView> };
 };
+type FalStorage = {
+  upload(file: Blob, options?: unknown): Promise<string>;
+};
 let agent: FalAgent | null = null;
+let storage: FalStorage | null = null;
 
 async function getAgent(): Promise<FalAgent> {
   if (agent) return agent;
   if (!process.env.FAL_KEY) throw new Error("FAL_KEY is missing. Add it to .env.local to use the fal runner.");
-  const sdk = await import("@fal-ai/client") as unknown as { fal?: { config?: (config: unknown) => void; agent?: FalAgent } };
+  const sdk = await import("@fal-ai/client") as unknown as { fal?: { config?: (config: unknown) => void; agent?: FalAgent; storage?: FalStorage } };
   if (!sdk.fal?.agent) throw new Error("The installed fal client does not expose fal.agent.");
   sdk.fal.config?.({ credentials: process.env.FAL_KEY });
   agent = sdk.fal.agent;
+  storage = sdk.fal.storage ?? null;
   return agent;
+}
+
+async function uploadImageDataUrl(dataUrl: string): Promise<string> {
+  if (/^https?:\/\//i.test(dataUrl)) return dataUrl;
+  const match = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/i.exec(dataUrl);
+  if (!match) throw new Error("Unsupported attached image format.");
+  if (!storage?.upload) throw new Error("The installed fal client does not expose fal.storage.upload.");
+  const [, mimeType, base64] = match;
+  const bytes = Buffer.from(base64, "base64");
+  const blob = new Blob([bytes], { type: mimeType });
+  return storage.upload(blob);
 }
 
 function toPlan(view: FalView, fallback: PlanStep[]): PlanStep[] {
@@ -129,8 +145,9 @@ export async function startFal(record: RunRecord): Promise<void> {
       overrides.preferredModels = { "text-to-image": selectedModel };
       overrides.groups = { "text-to-image": { model: selectedModel } };
     }
+    const imageUrl = record.imageData ? await uploadImageDataUrl(record.imageData) : undefined;
     const request = {
-      input: record.imageData ? [{ role: "user" as const, content: [{ type: "input_text" as const, text: instruction }, { type: "input_image" as const, image_url: record.imageData }] }] : instruction,
+      input: imageUrl ? [{ role: "user" as const, content: [{ type: "input_text" as const, text: instruction }, { type: "input_image" as const, image_url: imageUrl }] }] : instruction,
       ...(record.snapshot.conversationId ? { conversation: record.snapshot.conversationId } : {}),
       fal: { on_ambiguity: "ask", ...(Object.keys(overrides).length ? { generation_settings_overrides: overrides } : {}) },
     };
